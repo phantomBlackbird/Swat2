@@ -1,24 +1,24 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>SWAT 3rd Person Sandbox</title>
+    <title>SWAT Mini-Sandbox</title>
     <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.min.js"></script>
     
     <style>
       .controller-gui {
         position: fixed;
-        bottom: 30px;
+        bottom: 40px;
         left: 50%;
         transform: translateX(-50%);
         display: flex;
-        gap: 20px;
+        gap: 30px;
         z-index: 999;
       }
       .btn {
-        width: 80px;
-        height: 80px;
-        background: rgba(0, 0, 0, 0.5);
+        width: 70px;
+        height: 70px;
+        background: rgba(0, 0, 0, 0.6);
         border: 2px solid #fff;
         border-radius: 50%;
         color: white;
@@ -27,16 +27,16 @@
         justify-content: center;
         user-select: none;
         font-family: sans-serif;
+        font-weight: bold;
       }
-      .btn:active { background: rgba(255, 255, 255, 0.4); }
     </style>
 
     <script>
-      AFRAME.registerComponent('swat-engine', {
+      AFRAME.registerComponent('swat-system', {
         init: function () {
           this.moving = false;
           this.dir = 0;
-          this.speed = 0.06;
+          this.speed = 0.04; // Slower for smaller scale
           this.currentAction = 'idle';
           
           this.animMap = {
@@ -45,42 +45,40 @@
             'backward': './assets/Backward.glb'
           };
 
-          // UI Button Logic
           const fwd = document.querySelector('#fwd');
           const back = document.querySelector('#back');
 
-          fwd.addEventListener('touchstart', () => { this.moving = true; this.dir = 1; });
-          fwd.addEventListener('touchend', () => { this.moving = false; });
-          
-          back.addEventListener('touchstart', () => { this.moving = true; this.dir = -1; });
-          back.addEventListener('touchend', () => { this.moving = false; });
+          // Touch Controls
+          const startMove = (d) => { this.moving = true; this.dir = d; };
+          const stopMove = () => { this.moving = false; };
+
+          fwd.addEventListener('touchstart', () => startMove(1));
+          fwd.addEventListener('touchend', stopMove);
+          back.addEventListener('touchstart', () => startMove(-1));
+          back.addEventListener('touchend', stopMove);
         },
 
-        tick: function (time, deltaTime) {
+        tick: function () {
           let player = this.el;
-          let nextAction = 'idle';
+          let nextAction = this.moving ? (this.dir === 1 ? 'forward' : 'backward') : 'idle';
 
           if (this.moving) {
-            // Move character
+            // Move player position
             player.object3D.position.z -= (this.speed * this.dir);
-            
-            // Rotate to face travel direction
+            // Rotate player to face the direction
             player.object3D.rotation.y = this.dir === 1 ? Math.PI : 0;
-            nextAction = this.dir === 1 ? 'forward' : 'backward';
           }
 
-          // State Machine: Update model only on change
-          // This ensures Idle plays immediately when 'moving' becomes false
+          // Handle Model Swapping and Animation Reset
           if (this.currentAction !== nextAction) {
             this.currentAction = nextAction;
             player.setAttribute('gltf-model', this.animMap[nextAction]);
             
-            // Crossfade makes the return to Idle look smooth
+            // If returning to idle, play once and stop
             player.setAttribute('animation-mixer', {
               clip: '*',
-              crossFadeDuration: 0.3,
-              loop: this.moving ? 'repeat' : 'once',
-              clampWhenFinished: true
+              crossFadeDuration: 0.2,
+              loop: this.moving ? 'repeat' : 'once'
             });
           }
         }
@@ -93,33 +91,29 @@
       <div id="fwd" class="btn">FWD</div>
     </div>
 
-    <a-scene background="color: #6EBAEF" shadow="type: pcfsoft">
+    <a-scene background="color: #6EBAEF">
       <a-assets>
-        <a-asset-item id="base" src="./assets/Stant up.glb"></a-asset-item>
+        <a-asset-item id="baseModel" src="./assets/Stant up.glb"></a-asset-item>
       </a-assets>
 
-      <a-grid position="0 0 0" cell-color="#222"></a-grid>
+      <a-grid position="0 0 0" cell-color="#222" section-color="#fff"></a-grid>
 
-      <a-entity id="player-rig" position="0 0 0">
-        
-        <a-entity id="swat-body"
-                  gltf-model="#base"
-                  scale="0.2 0.2 0.2"
-                  swat-engine
-                  animation-mixer="clip: *">
-        </a-entity>
-
-        <a-entity id="camera-parent" position="0 1.5 3" rotation="-15 0 0">
-          <a-camera look-controls="pointerLockEnabled: false" wasd-controls-enabled="false">
-            <a-cursor color="red" opacity="0.5"></a-cursor>
-          </a-camera>
-        </a-entity>
-
+      <a-entity id="player"
+                gltf-model="#baseModel"
+                position="0 0 -2"
+                scale="0.1 0.1 0.1" 
+                swat-system
+                animation-mixer="clip: *">
       </a-entity>
 
-      <a-light type="ambient" intensity="0.7"></a-light>
-      <a-light type="directional" position="2 4 -3" intensity="0.5"></a-light>
+      <a-entity position="0 2 2" rotation="-25 0 0">
+        <a-camera look-controls="pointerLockEnabled: false" wasd-controls-enabled="false">
+            <a-cursor color="yellow" scale="0.5 0.5 0.5"></a-cursor>
+        </a-camera>
+      </a-entity>
+
+      <a-light type="ambient" intensity="0.8"></a-light>
+      <a-light type="directional" position="1 3 1" intensity="0.5"></a-light>
     </a-scene>
   </body>
 </html>
-
